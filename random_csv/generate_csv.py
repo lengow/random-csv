@@ -8,7 +8,7 @@ from datetime import datetime
 from enum import Enum
 from functools import partial
 
-import namealizer
+from faker import Faker
 
 
 class Level(Enum):
@@ -17,16 +17,6 @@ class Level(Enum):
     MODERATE = 3
     MILD = 4
     INFO = 5
-
-
-class CardinalNS(Enum):
-    N = 1
-    S = 2
-
-
-class CardinalEW(Enum):
-    W = 1
-    E = 2
 
 
 def csv_generator(rows, schema, sentence_max_size, desc_max_size, categories_size, header, seed):
@@ -44,8 +34,11 @@ def csv_generator(rows, schema, sentence_max_size, desc_max_size, categories_siz
     """
 
     # initializations of generators and charset
-    wg = namealizer.WordGenerator(seed=seed)
-    wg.dictionary = OrderedDict(sorted(wg.dictionary.items(), key=lambda x:x[1], reverse=True))
+    fake = Faker()
+    if seed is not None:
+        Faker.seed(seed)
+        random.seed(seed)
+    
     generators = []
     char_set = (string.ascii_letters + string.digits + ' ')
     categories = []
@@ -62,7 +55,7 @@ def csv_generator(rows, schema, sentence_max_size, desc_max_size, categories_siz
         if column == 'int':
             intcount += 1
             head.append('number_' + str(idcount))
-            generators.append(lambda: random.randint(0, 1e9))
+            generators.append(lambda: random.randint(0, 1000000000))
         if column == 'id':
             idcount += 1
             head.append('id_' + str(idcount))
@@ -71,102 +64,55 @@ def csv_generator(rows, schema, sentence_max_size, desc_max_size, categories_siz
         elif column == 'str':
             strcount += 1
             head.append('text_' + str(strcount))
-            generators.append(lambda: ''.join(
-                random.choice(char_set) for _ in range(12)))
+            generators.append(lambda: fake.pystr(min_chars=12, max_chars=12))
         elif column == 'float':
             floatcount += 1
             head.append('float_' + str(floatcount))
-            generators.append(lambda: random.randint(0, 1e4)+random.random())
+            generators.append(lambda: random.randint(0, 10000)+random.random())
         elif column == 'ip':
             ipcount += 1
             head.append('ip_' + str(ipcount))
-            # http://stackoverflow.com/a/21014713 Thanks jonrsharpe
-            generators.append(lambda: ''.join(
-                ".".join(map(str, (random.randint(0, 255)
-                                   for _ in range(4))))
-            ))
+            generators.append(lambda: fake.ipv4())
         elif column == 'date':
             datecount += 1
             head.append('date_' + str(datecount))
-            generators.append(lambda: ''.join(
-                datetime.fromtimestamp(random.randint(0, 1e10)).strftime("%d/%m/%y_%H:%M")
-            ))
+            generators.append(lambda: fake.date_time().strftime("%d/%m/%y_%H:%M"))
         elif column == 'word':
             wordcount += 1
             head.append('label_' + str(wordcount))
-            generators.append(lambda: ''.join(
-                generateword(wg)
-            ))
+            generators.append(lambda: fake.word())
         elif column == 'category':
             categorycount += 1
-            elements = wg[categories_size]
-            categories.append(elements.split())
+            elements = fake.words(nb=categories_size)
+            categories.append(elements)
             head.append('category_' + str(categorycount))
             generators.append(partial(choose_category_element, categorycount-1))
         elif column == 'pipewords':
             pipewordscount += 1
             head.append('pipe_' + str(pipewordscount))
-            generators.append(lambda: ''.join(
-                generatepipewords(wg)
-            ))
+            generators.append(lambda: "|".join(fake.words(nb=3)))
         elif column == 'sentence':
             sentencecount += 1
             head.append('sentence_' + str(sentencecount))
-            generators.append(lambda: ''.join(
-                generatesentence(sentence_max_size, wg)
-            ))
+            generators.append(lambda: fake.sentence(nb_words=sentence_max_size))
         elif column == 'description':
             desccount += 1
             head.append('description_' + str(desccount))
-            generators.append(lambda: ''.join(
-                generatesentence(desc_max_size, wg)
-            ))
+            generators.append(lambda: fake.text(max_nb_chars=desc_max_size).replace('\n', ' '))
         elif column == 'url':
             urlcount += 1
             head.append('url_' + str(urlcount))
-            generators.append(lambda: ''.join(
-                generateurl(wg)
-            ))
+            generators.append(lambda: fake.url())
         elif column == 'level':
             levelcount += 1;
             head.append('level' + str(levelcount))
-            generators.append(lambda: ''.join(
-                Level(random.randint(1, 5)).name
-            ))
+            generators.append(lambda: Level(random.randint(1, 5)).name)
         elif column == 'lat':
             head.append('latitude')
-            generators.append(lambda: ''.join(
-                "".join(map(str,
-                            (random.randint(0, 89),
-                             "°",
-                             " ",
-                             random.randint(0, 59),
-                             "′",
-                             " ",
-                             random.randint(0, 59),
-                             ".",
-                             random.randint(1, 99),
-                             "″",
-                             " ",
-                             CardinalNS(random.randint(1, 2)).name))),
-            ))
+            generators.append(lambda: str(fake.latitude()))
         elif column == 'long':
             head.append('longitude')
-            generators.append(lambda: ''.join(
-                "".join(map(str,
-                            (random.randint(0, 179),
-                             "°",
-                             " ",
-                             random.randint(0, 59),
-                             "′",
-                             " ",
-                             random.randint(0, 59),
-                             ".",
-                             random.randint(1, 99),
-                             "″",
-                             " ",
-                             CardinalEW(random.randint(1, 2)).name))),
-            ))
+            generators.append(lambda: str(fake.longitude()))
 
     # return the header at first call if specified
     if header:
@@ -177,32 +123,6 @@ def csv_generator(rows, schema, sentence_max_size, desc_max_size, categories_siz
     while n < rows:
         yield [g() for g in generators]
         n += 1
-
-
-def generateword(wg):
-    return wg[1]
-
-
-def generatesentence(max_nb_words, wg):
-    sentence_size = random.randint(1, max_nb_words)
-    words = wg[sentence_size]
-    return words
-
-
-def generatepipewords(wg):
-    words = generatesentence(3, wg)
-    retval = words.replace(' ', '|')
-    return retval
-
-
-def generateurl(wg):
-    domain_gen = generatesentence(2, wg)
-    domain = domain_gen.replace(' ', '.') + '.' + generateword(wg)[:3]
-    path_gen = generatesentence(3, wg)
-    path = path_gen.replace(' ', '/')
-    file = generateword(wg) + '.' + generateword(wg)[:3]
-    retval = "/".join([random.choice(['http:/', 'https:/']), domain, path, file])
-    return retval
 
 
 def generateid(i, generated_ids, max_size):

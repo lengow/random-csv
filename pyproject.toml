@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "random-csv"
+version = "1.0.0"
+description = "Generate a random csv file"
+authors = ["Lucie Masson <lucie.masson@lengow.com>"]
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/lengow/random-csv"
+packages = [{include = "random_csv"}]
+
+[tool.poetry.dependencies]
+python = ">=3.10,<4.0"
+Faker = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+test = [
+    "pytest (>=9.0.1,<10.0.0)"
+]

@@ -37,3 +37,7 @@ nosetests.xml
 
 # PyCharm projects
 *idea/*
+
+.python-version
+poetry.lock
+.pytest_cache/
